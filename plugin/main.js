@@ -168,8 +168,37 @@ function searchQuery(address) {
     return type && !/(^|\s)is:(pr|issue)(\s|$)/i.test(query) ? query + " " + type : query;
 }
 
+function signIn(input) {
+    const search = searchQuery(input.settings?.search) ? input.settings.search.replace(/^https:\/\/(?:www\.)?github\.com/i, "https://github.com")
+        : "https://github.com/issues";
+    const enterprise = input.state?.enterprise;
+    return {
+        title: "Sign In to GitHub…", warning: "Sign back in to GitHub.",
+        emptyText: "Issues and pull requests that match this search will show up here",
+        failureText: "We’re having trouble connecting to GitHub; click here to open the search.",
+        failureURL: search, instanceLabel: "GitHub",
+        url: enterprise ? "https://github.com/enterprises/" + encodeURIComponent(enterprise) + "/sso"
+            : "https://github.com/login?return_to=" + encodeURIComponent(search.slice("https://github.com".length))
+    };
+}
+
+// A new issue or pull request shows up in search a few seconds after it is created.
+function pageChanged(input) {
+    const url = String(input.url ?? ""), previous = String(input.previousURL ?? "");
+    const enterprise = /^https:\/\/github\.com\/enterprises\/([^/?#]+)\/sso(?:[?#]|$)/.exec(url)?.[1];
+    const item = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/(issues|pull)\/\d+(?:[/?#]|$)/.exec(url);
+    const origin = item ? "https://github.com/" + item[1] + "/" : null;
+    const created = item && (item[2] === "issues" ? previous.startsWith(origin + "issues/new")
+        : previous.startsWith(origin + "compare"));
+    return {
+        state: enterprise ? {...input.state, enterprise} : input.state ?? {},
+        refreshAfter: created ? [5, 45] : [],
+        checkSignIn: url.startsWith("https://github.com/")
+    };
+}
+
 return {
     describe() { return presentation; },
-    refresh,
+    refresh, signIn, pageChanged,
     _searchQuery: searchQuery
 };
