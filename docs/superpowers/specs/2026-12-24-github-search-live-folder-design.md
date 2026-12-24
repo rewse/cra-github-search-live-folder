@@ -79,10 +79,28 @@ Cra のダイアログを通った値でも、ホストが github.com でない�
 
 ### 配布とテスト
 
-- リポジトリ: `~/git/cra-github-search-live-folder`。`plugin/` に `manifest.json`、`main.js`、`icon.svg` を置き、ZIP を作るスクリプトを用意する。
-- 言語は内蔵プラグインと同じ素の JavaScript（ビルドなし）。
-- テストは Node.js の組み込みテストランナーで `main.js` を `new Function("cra", source)` として読み、`cra.session.fetch` を差し替えて、ページ送り、Issue と PR の混在、状態の解釈、URL からの `q` 抽出、各エラー判定を確かめる。応答のフィクスチャは上で確認した形を元に作り、実データは入れない。
+- リポジトリ: `~/git/cra-github-search-live-folder`、GitHub では public の `rewse/cra-github-search-live-folder`。ライセンスは他の `rewse/*` と同じ MIT。README と AGENTS.md は英語。
+- `plugin/` に `manifest.json`、`main.js`、`icon.svg` を置き、`scripts/package.sh` が `plugin/` の 3 ファイルだけを `dist/cra-github-search-live-folder.zip` に詰める。
+- 言語は内蔵プラグインと同じ素の JavaScript（ビルドなし）。npm の依存は持たない（`package.json` も `package-lock.json` も置かない）。
+- テストは Node.js 24 の組み込みテストランナー（`node --test`）で `main.js` を `new Function("cra", source)` として読み、`cra.session.fetch` を差し替えて、ページ送り、Issue と PR の混在、状態の解釈、URL からの `q` 抽出、各エラー判定を確かめる。応答のフィクスチャは上で確認した形を元に作り、実データは入れない。`package.sh` の ZIP の中身もテストする。
 - 最後に Cra に ZIP を入れ、実際のクエリでフォルダーが埋まることを手で確かめる。
+
+### リリース
+
+`rewse/textlint-rule-ja-space-around-phrase` と `rewse/continuum-github` の仕組みに揃える。
+
+- `make release-patch` / `release-minor` / `release-major` が `scripts/bump_version.sh` を `--push` 付きで実行する。きれいな `main` が origin と一致していることを確かめ、origin 上の最新の `vX.Y.Z` タグから次の版を計算し、`HEAD` にタグを付けてタグだけを push する。リリース用のコミットは作らない。
+- `plugin/manifest.json` の `version` はプレースホルダーの `0.0.0` のままにする。`release.yml`（タグ `v*` の push で起動）が `scripts/set_version.sh` でタグの版を書き込み、テストを実行し、ZIP を作り、ZIP 内の `manifest.json` の版がタグと一致することを確かめてから、git-cliff のリリースノート付きで GitHub Release を作り、ZIP を添付する。
+- `scripts/tests/test_release_scripts.sh` が両スクリプトをローカルの bare リポジトリで試し、`test.yml` で実行する。
+- 利用者は Releases の最新版から ZIP をダウンロードし、Settings ▸ Plugins ▸ Add Plugin… で入れる。Cra にプラグインの自動更新はなく、同じ ID のパッケージは「A plugin with this ID is already installed」で入れ直せない（`LiveFolderPluginStore.install`）。更新時は Settings ▸ Plugins で Remove… してから新しい ZIP を Add Plugin… で入れる、と README に書く。Remove… しても既存のフォルダーとタブは残る。
+
+### リポジトリの設定
+
+`github-config` スキルの「New repository setup」に従う。
+
+- ワークフロー: `gitleaks.yml`、`lint.yml`（pre-commit: actionlint、check-jsonschema、zizmor、shellcheck）、`pullfrog.yml`、`release.yml`、`test.yml`、`trufflehog.yml`。npm のロックファイルがないので `dependency-scan.yml` は置かない。`uses:` はフルのバージョンタグで書き、`gh actions-lock` で `actions.lock` に固定する。アクションの版は参照リポジトリのうち新しい方に揃える。
+- `.github/dependabot.yml` は `github-actions` と `pre-commit` の 2 つ。
+- GitHub 側: squash のみ・auto-merge 許可、Dependabot alerts と security updates、Pullfrog の App とシークレット、`rewse/actions` の `pullfrog/configure.sh` への追加と pre-push フック、ルールセット `Protect main` と `Protect release tags`。これらは外部への書き込みなので、ユーザーの承認を得てから行う。
 
 ## 実装者に任せること
 
