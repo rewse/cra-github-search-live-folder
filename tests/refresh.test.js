@@ -46,7 +46,7 @@ test("maps issues and pull requests to items in GitHub's order", () => {
   assert.equal(out.items[0].revision, undefined);
   const pr = out.items[1];
   assert.equal(pr.id, pr.url);
-  assert.equal(pr.subtitle, "octocat");
+  assert.equal(pr.subtitle, "octo-org/widgets");
   assert.equal(pr.group, "octo-org/widgets");
   assert.equal(pr.revision, "0123456789abcdef0123456789abcdef01234567");
   assert.deepEqual(pr.details,
@@ -175,3 +175,21 @@ test("SSO organisations become sign-in actions", () => {
   assert.equal(off.warning, null);
   assert.deepEqual(off.preservedGroups, []);
 });
+
+for (const [choice, known, unknown] of [
+  ["author", "octocat", null],
+  ["repository", "octo-org/widgets", "octo-org/widgets"],
+  ["number", "#123", "#124"],
+  ["author-repository", "octocat · octo-org/widgets", "octo-org/widgets"],
+  ["repository-number", "octo-org/widgets#123", "octo-org/widgets#124"],
+  ["author-repository-number", "octocat · octo-org/widgets#123", "octo-org/widgets#124"],
+  ["none", null, null],
+  [undefined, "octo-org/widgets", "octo-org/widgets"],
+  ["bogus", "octo-org/widgets", "octo-org/widgets"],
+]) {
+  test("subtitle " + choice, () => {
+    const {out} = refreshWith([respond(page([issue({number: 123}), issue({number: 124, author: null})]))],
+        {settings: {search: SEARCH, ...(choice === undefined ? {} : {subtitle: choice})}});
+    assert.deepEqual(out.items.map((i) => i.subtitle), [known, unknown]);
+  });
+}

@@ -53,3 +53,16 @@ test("the icon carries the Octicons MIT notice", () => {
   assert.match(svg, /The above copyright notice and this permission notice shall be included in all\s+copies or substantial portions of the Software\./);
   assert.match(svg, /THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND/);
 });
+
+test("describe offers the subtitle choices with Repository by default", () => {
+  const groups = JSON.parse(JSON.stringify(loadPlugin().plugin.describe({}).optionGroups));
+  assert.deepEqual(groups, [{id: "subtitle", title: "Subtitle", choices: [
+    {id: "author", title: "Author"},
+    {id: "repository", title: "Repository", enabledByDefault: true},
+    {id: "number", title: "Number"},
+    {id: "author-repository", title: "Author + Repository"},
+    {id: "repository-number", title: "Repository + Number"},
+    {id: "author-repository-number", title: "Author + Repository + Number"},
+    {id: "none", title: "None"},
+  ]}]);
+});

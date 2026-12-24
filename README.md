@@ -17,6 +17,8 @@ The plugin reads github.com with the GitHub session of the Space the folder is i
 
 The folder is named after the query until you rename it. Its rows are grouped by repository, and the folder menu can hide repositories.
 
+The gray line under each row shows the repository by default. To show something else, choose it from **Subtitle** in the folder's menu: Author, Repository, Number, Author + Repository, Repository + Number, Author + Repository + Number, or None. The choice is kept per folder and takes effect at once.
+
 What the folder lists follows the address:
 
 - An Issues page address lists issues and pull requests, unless the query says `is:issue` or `is:pr`.
