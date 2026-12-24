@@ -7,7 +7,7 @@ The plugin reads github.com with the GitHub session of the Space the folder is i
 ## Install
 
 1. Download `cra-github-search-live-folder.zip` from the [latest release](https://github.com/rewse/cra-github-search-live-folder/releases/latest).
-2. In Cra, open **Settings → Plugins → Add Plugin…** and choose the ZIP.
+2. In Cra, open **Settings → Extensions → Add Plugin…** and choose the ZIP.
 
 ## Make a folder
 
@@ -26,13 +26,13 @@ What the folder lists follows the address:
 - The order is GitHub's. Add a `sort:` qualifier, such as `sort:updated-desc`, to change it.
 - The folder holds at most 100 results.
 
-To change the search, make a new folder. Cra can't edit a folder's address after it is created.
+A folder's search can't be changed after it is created. To change it, choose **Delete Live Folder** from the folder's menu and make a new folder with the new address.
 
 If an organization asks for single sign-on, the folder shows a key; click it to sign in. Turn off **Single Sign-On → Required** in the folder menu if you don't need that organization's results.
 
 ## Update
 
-Cra doesn't update plugins and won't install a plugin with an ID it already has. Open **Settings → Plugins**, select GitHub Search, choose **Remove…**, then add the new ZIP. Your folders and their tabs stay.
+Cra doesn't update plugins and won't install a plugin with an ID it already has. Open **Settings → Extensions**, select GitHub Search, choose **Remove…**, then add the new ZIP. Your folders and their tabs stay.
 
 ## Limitations
 
