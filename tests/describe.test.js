@@ -44,3 +44,12 @@ test("the icon is a 16 by 16 SVG", () => {
   const svg = fs.readFileSync(path.join(ROOT, "plugin", "icon.svg"), "utf8");
   assert.match(svg, /^<svg\b[^>]*viewBox="0 0 16 16"/);
 });
+
+// The icon is GitHub's mark from Primer Octicons, whose MIT license must travel
+// with every copy, and the ZIP holds no other file to carry it.
+test("the icon carries the Octicons MIT notice", () => {
+  const svg = fs.readFileSync(path.join(ROOT, "plugin", "icon.svg"), "utf8");
+  assert.match(svg, /Copyright \(c\) \d{4} GitHub Inc\./);
+  assert.match(svg, /The above copyright notice and this permission notice shall be included in all\s+copies or substantial portions of the Software\./);
+  assert.match(svg, /THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND/);
+});
