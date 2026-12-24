@@ -81,9 +81,9 @@ Cra のダイアログを通った値でも、ホストが github.com でない�
 ### 配布とテスト
 
 - リポジトリ: `~/git/cra-github-search-live-folder`、GitHub では public の `rewse/cra-github-search-live-folder`。ライセンスは他の `rewse/*` と同じ MIT。README と AGENTS.md は英語。
-- `plugin/` に `manifest.json`、`main.js`、`icon.svg` を置き、`scripts/package.sh` が `plugin/` の 3 ファイルだけを `dist/cra-github-search-live-folder.zip` に詰める。
+- `plugin/` に `manifest.json`、`main.js`、`icon.svg` を置き、`scripts/package_plugin.sh` が `plugin/` の 3 ファイルだけを `dist/cra-github-search-live-folder.zip` に詰める。
 - 言語は内蔵プラグインと同じ素の JavaScript（ビルドなし）。npm の依存は持たない（`package.json` も `package-lock.json` も置かない）。
-- テストは Node.js 24 の組み込みテストランナー（`node --test`）で `main.js` を `new Function("cra", source)` として読み、`cra.session.fetch` を差し替えて、ページ送り、Issue と PR の混在、状態の解釈、URL からの `q` 抽出、各エラー判定を確かめる。応答のフィクスチャは上で確認した形を元に作り、実データは入れない。`package.sh` の ZIP の中身もテストする。
+- テストは Node.js 24 の組み込みテストランナー（`node --test`）で `main.js` を `new Function("cra", source)` として読み、`cra.session.fetch` を差し替えて、ページ送り、Issue と PR の混在、状態の解釈、URL からの `q` 抽出、各エラー判定を確かめる。応答のフィクスチャは上で確認した形を元に作り、実データは入れない。`package_plugin.sh` の ZIP の中身もテストする。
 - 最後に Cra に ZIP を入れ、実際のクエリでフォルダーが埋まることを手で確かめる。
 
 ### リリース
