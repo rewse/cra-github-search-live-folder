@@ -1,0 +1,23 @@
+name: TruffleHog
+
+on:
+  schedule:
+    - cron: "15 19 * * 0"  # Every Monday at 04:15 JST (19:15 UTC Sun)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Secret Sweep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: rewse/actions/trufflehog@v2.3.5
+        with:
+          extra-args: --results=verified,unknown

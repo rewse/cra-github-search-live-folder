@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          check-latest: true
+          node-version: '24'
+          package-manager-cache: false
+
+      # The repository keeps a placeholder version, so the plugin carries the
+      # tag's version only after this step. It also rejects a malformed tag
+      # before anything is created.
+      - name: Set the version from the tag
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: scripts/set_version.sh "$TAG_NAME"
+
+      - name: Test
+        run: node --test
+
+      - name: Package
+        run: scripts/package_plugin.sh
+
+      # Confirms that the written version reached the archive, so a release
+      # never ships the placeholder version.
+      - name: Check the tag against the packaged version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          packaged="$(unzip -p dist/cra-github-search-live-folder.zip manifest.json \
+            | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          test "$packaged" = "${TAG_NAME#v}"
+
+      - name: Generate Release Notes
+        id: changelog
+        uses: orhun/git-cliff-action@v4.9.1
+        with:
+          args: --latest --strip header
+
+      - name: Create GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_NOTES: ${{ steps.changelog.outputs.content }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG_NAME" \
+            --title "$TAG_NAME" \
+            --notes "$RELEASE_NOTES" \
+            --verify-tag
+
+      - name: Upload Release Assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: gh release upload "$TAG_NAME" dist/cra-github-search-live-folder.zip --clobber
