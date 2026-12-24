@@ -26,7 +26,112 @@ const presentation = {
     }
 };
 
-function refresh() { throw new Error("unexpectedPage"); }
+const MAX_ITEMS = 100;
+const HEADERS = {Accept: "application/json", "X-Requested-With": "XMLHttpRequest", "GitHub-Verified-Fetch": "true"};
+
+let currentState = {};
+function fail(code) { throw Object.assign(new Error(code), {state: currentState}); }
+function matches(pattern, text) { return [...text.matchAll(pattern)]; }
+
+function entities(text) {
+    const names = {lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " "};
+    return text.replace(/&(lt|gt|quot|apos|nbsp);/g, (_, name) => names[name])
+        .replace(/&#(x?)([0-9a-fA-F]+);/g, (original, hex, digits) => {
+            const value = parseInt(digits, hex ? 16 : 10);
+            return value >= 0 && value <= 0x10ffff && !(value >= 0xd800 && value <= 0xdfff)
+                ? String.fromCodePoint(value) : original;
+        }).replace(/&amp;/g, "&");
+}
+function plain(text) { return entities(text.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim(); }
+function date(value) {
+    const seconds = typeof value === "string" ? Date.parse(value) / 1000 : NaN;
+    return Number.isFinite(seconds) ? seconds : null;
+}
+
+// Organisations whose results wait for SAML single sign-on: GitHub's JSON names
+// them in `protected_org_logins` or `sso_organizations`, pages link to /orgs/<org>/sso.
+function ssoOrganizations(body) {
+    const orgs = matches(/\/orgs\/([A-Za-z0-9_.-]+)\/sso/g, body).map(m => m[1]);
+    for (const m of matches(/"protected_org_logins"\s*:\s*\[([^\]]*)\]/g, body))
+        orgs.push(...matches(/"([A-Za-z0-9_.-]+)"/g, m[1]).map(v => v[1]));
+    for (const m of matches(/"sso_organizations"\s*:\s*\[([^\]]*)\]/g, body))
+        orgs.push(...matches(/"login"\s*:\s*"([A-Za-z0-9_.-]+)"/g, m[1]).map(v => v[1]));
+    return orgs;
+}
+
+/** One dashboard result as a folder item, or null when it is not a github.com issue or pull request. */
+function parseItem(d) {
+    if (!d || typeof d !== "object" || !Number.isInteger(d.number) || typeof d.title !== "string") return null;
+    const m = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(issues|pull)\/(\d+)$/.exec(d.permalink ?? "");
+    if (!m || Number(m[4]) !== d.number) return null;
+    const title = plain(d.title);
+    if (!title) return null;
+    const details = {};
+    if (typeof d.isDraft === "boolean") details.draft = d.isDraft;
+    if (Number.isInteger(d.commentCount) && d.commentCount >= 0) details.commentCount = d.commentCount;
+    if (Array.isArray(d.labels)) {
+        const labels = d.labels.filter(label => label && typeof label.name === "string" && label.name.trim())
+            .slice(0, 10).map(label => ({name: label.name, ...(typeof label.color === "string" ? {color: label.color} : {})}));
+        if (labels.length) details.labels = labels;
+    }
+    if (Number.isInteger(d.taskListItemCount) && d.taskListItemCount > 0 && Number.isInteger(d.completeTaskListItemCount) &&
+        d.completeTaskListItemCount >= 0 && d.completeTaskListItemCount <= d.taskListItemCount)
+        details.tasks = {done: d.completeTaskListItemCount, total: d.taskListItemCount};
+    const url = d.permalink;
+    const author = d.author?.displayLogin ?? d.author?.login;
+    return {
+        id: url, url, title, subtitle: typeof author === "string" ? author : null, group: m[1] + "/" + m[2],
+        createdAt: date(d.createdAt), updatedAt: date(d.updatedAt),
+        ...(m[3] === "pull" && typeof d.headSha === "string" && /^[0-9a-f]{40}$/i.test(d.headSha) ? {revision: d.headSha} : {}),
+        ...(Object.keys(details).length ? {details} : {})
+    };
+}
+
+/** One page of the issues dashboard: its results, page count and SSO organisations. */
+function readPage(query, number) {
+    const response = cra.session.fetch("https://github.com/issues?q=" + encodeURIComponent(query) + "&page=" + number, {headers: HEADERS});
+    const body = String(response.body ?? "");
+    const path = String(response.url ?? "").replace(/^https?:\/\/[^/]+/, "").split(/[?#]/)[0];
+    const enterprise = /^\/enterprises\/([^/]+)\/sso$/.exec(path)?.[1];
+    if (enterprise) currentState.enterprise = enterprise;
+    if (response.status === 0) fail("network");
+    if (path === "/login" || path.startsWith("/session") || /^\/(enterprises|orgs)\/[^/]+\/sso$/.test(path)) fail("notSignedIn");
+    if (response.status === 429 || (response.status === 403 && /rate limit/i.test(body))) fail("rateLimited");
+    if (response.status === 401 || body.includes('"logged_in":false')) fail("notSignedIn");
+    if (response.status < 200 || response.status >= 300) fail("unexpectedPage");
+    let root;
+    try { root = JSON.parse(body); } catch (_) { fail("unexpectedPage"); }
+    const route = root?.payload?.issuesDashboardSurfaceContentRoute;
+    if (!route || !Array.isArray(route.results) || route.error) fail("unexpectedPage");
+    const totalPages = Number(route.pageInfo?.totalPages);
+    return {results: route.results, totalPages: Number.isInteger(totalPages) ? totalPages : 1, sso: ssoOrganizations(body)};
+}
+
+function refresh(input) {
+    currentState = {...input.state};
+    const query = searchQuery(input.settings?.search);
+    if (!query) fail("unexpectedPage");
+    const items = new Map(), sso = [];
+    for (let number = 1; items.size < MAX_ITEMS; number++) {
+        const page = readPage(query, number);
+        sso.push(...page.sso);
+        for (const result of page.results) {
+            const item = parseItem(result);
+            if (item && !items.has(item.url) && items.size < MAX_ITEMS) items.set(item.url, item);
+        }
+        if (!page.results.length || number >= page.totalPages) break;
+    }
+    const orgs = input.settings?.signInRequired === "false" ? [] : [...new Set(sso)].sort();
+    return {
+        items: [...items.values()],
+        actions: orgs.map(org => ({title: "Sign In to " + org + " with SSO…", url: "https://github.com/orgs/" + org + "/sso"})),
+        actionMessage: orgs.length ? "SSO ensures all of your organizations’ results appear" : null,
+        warning: orgs.length ? "Login with SSO to unlock this folder" : null,
+        preservedGroups: (input.groups ?? []).filter(group => orgs.some(org => group.toLowerCase().startsWith(org.toLowerCase() + "/"))),
+        state: currentState,
+        folderTitle: query
+    };
+}
 
 // Search pages whose URL already implies a type: `/pulls` and `type=pullrequests`
 // list pull requests only, `type=issues` issues only. The issues dashboard this
