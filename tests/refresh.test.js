@@ -193,3 +193,57 @@ for (const [choice, known, unknown] of [
     assert.deepEqual(out.items.map((i) => i.subtitle), [known, unknown]);
   });
 }
+
+// Cra closes tabs that left the results without its usual grace period when a
+// folder's settings changed since the last fetch, so a Subtitle switch, which
+// changes only how rows look, keeps every repository's tabs for that refresh.
+test("a subtitle switch keeps every repository's tabs for that refresh", () => {
+  const groups = ["octo-org/widgets", "octo-org/gadgets"];
+  const {out} = refreshWith([respond(page([issue()]))],
+      {settings: {search: SEARCH, subtitle: "author"}, state: {subtitle: "repository"}, groups});
+  assert.deepEqual(out.preservedGroups, groups);
+  assert.equal(out.state.subtitle, "author");
+});
+
+test("a subtitle picked before this version's first refresh counts as a switch", () => {
+  const groups = ["octo-org/widgets"];
+  const {out} = refreshWith([respond(page([issue()]))],
+      {settings: {search: SEARCH, subtitle: "number"}, state: {}, groups});
+  assert.deepEqual(out.preservedGroups, groups);
+  assert.equal(out.state.subtitle, "number");
+});
+
+test("an unchanged subtitle keeps Cra's usual retention", () => {
+  const groups = ["octo-org/widgets"];
+  for (const [settings, state] of [
+    [{search: SEARCH, subtitle: "author"}, {subtitle: "author"}],
+    [{search: SEARCH}, {}],
+    [{search: SEARCH}, {subtitle: ""}],
+  ]) {
+    const {out} = refreshWith([respond(page([issue()]))], {settings, state, groups});
+    assert.deepEqual(out.preservedGroups, []);
+    assert.equal(out.state.subtitle, settings.subtitle ?? "");
+  }
+});
+
+test("a subtitle switch keeps the enterprise state and SSO groups", () => {
+  const body = page([issue()], {}, {protected_org_logins: ["octo-org"]});
+  const {out} = refreshWith([respond(body)], {
+    settings: {search: SEARCH, subtitle: "none"}, state: {subtitle: "author", enterprise: "octo-ent"},
+    groups: ["octo-org/widgets", "other/repo"],
+  });
+  assert.deepEqual(out.preservedGroups, ["octo-org/widgets", "other/repo"]);
+  assert.deepEqual(out.state, {subtitle: "none", enterprise: "octo-ent"});
+});
+
+test("a failed refresh after a subtitle switch keeps the old subtitle in its state", () => {
+  let error;
+  try {
+    refreshWith([respond("", {status: 500})],
+        {settings: {search: SEARCH, subtitle: "author"}, state: {subtitle: "repository"}, groups: []});
+  } catch (e) {
+    error = e;
+  }
+  assert.equal(error.message, "unexpectedPage");
+  assert.deepEqual({...error.state}, {subtitle: "repository"});
+});

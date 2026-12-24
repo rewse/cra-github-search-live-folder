@@ -144,13 +144,23 @@ function refresh(input) {
         if (!page.results.length || number >= page.totalPages) break;
     }
     const orgs = input.settings?.signInRequired === "false" ? [] : [...new Set(sso)].sort();
+    const groups = input.groups ?? [];
+    // Cra closes tabs that left the results without their grace period when the
+    // settings differ from the last successful fetch's. A Subtitle switch changes
+    // only how rows look, so that refresh keeps every repository's tabs. The raw
+    // setting is compared, as Cra does, and saved only with a successful snapshot,
+    // because Cra keeps comparing against the last successful fetch.
+    const subtitleSetting = typeof choice === "string" ? choice : "";
+    const subtitleSwitched = typeof currentState.subtitle === "string"
+        ? currentState.subtitle !== subtitleSetting : subtitleSetting !== "";
     return {
         items: [...items.values()],
         actions: orgs.map(org => ({title: "Sign In to " + org + " with SSO…", url: "https://github.com/orgs/" + org + "/sso"})),
         actionMessage: orgs.length ? "SSO ensures all of your organizations’ results appear" : null,
         warning: orgs.length ? "Login with SSO to unlock this folder" : null,
-        preservedGroups: (input.groups ?? []).filter(group => orgs.some(org => group.toLowerCase().startsWith(org.toLowerCase() + "/"))),
-        state: currentState,
+        preservedGroups: subtitleSwitched ? groups
+            : groups.filter(group => orgs.some(org => group.toLowerCase().startsWith(org.toLowerCase() + "/"))),
+        state: {...currentState, subtitle: subtitleSetting},
         folderTitle: query
     };
 }

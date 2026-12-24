@@ -44,6 +44,7 @@
 - 作成者が分からない結果では、作成者を含む選択肢は残りの部分だけを出す（Author 単独なら副題なし、Author + Repository なら `owner/repo`）。
 - `none` と、作成者が分からない Author は `subtitle: null` を返す。
 - 既定が変わるので、既存のフォルダーは次の更新から作成者ではなくリポジトリ名を表示する。公開前なので影響はユーザー自身のフォルダーだけ。
+- Cra はフォルダーの設定が前回の取得時と違う更新を「条件の変更」とみなし、結果に無いタブを猶予なしで閉じる（`SidebarStore.applyPluginResults` の `filtersChanged`）。Subtitle は表示だけの設定なので、切り替えでタブが閉じないようにする。`refresh` は今回使った Subtitle を `state.subtitle` に保存し、前回の値と違うときだけ、その更新で `input.groups`（今フォルダーにある全リポジトリ）を `preservedGroups` に入れる。Cra は `preservedGroups` のリポジトリのタブを閉じず、「消えた」印も付けないので、次の更新からいつもの猶予に戻る。代わりに、切り替えの時点で結果から外れていたタブは、印が付くのが次の更新まで遅れる。`state.subtitle` が無い（このプラグインの版で初めての更新）ときは、`settings.subtitle` が入っていれば変わったとみなす。比べるのは `settings.subtitle` の生の値（無ければ空文字）で、Cra が比べる値と同じにする。
 - README の「Make a folder」節に Subtitle メニューの説明を足す。
 
 ## 実装者に任せること
