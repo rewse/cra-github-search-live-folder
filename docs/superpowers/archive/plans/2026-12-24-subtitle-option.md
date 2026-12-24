@@ -8,7 +8,7 @@
 
 **Tech Stack:** JavaScript（依存なし）、Node.js 24 の `node --test`。
 
-**Spec:** `docs/superpowers/specs/2026-12-24-subtitle-option-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-24-subtitle-option-design.md`
 
 ## Global Constraints
 
