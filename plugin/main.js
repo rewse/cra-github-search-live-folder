@@ -7,6 +7,18 @@ const presentation = {
     folderTitle: "GitHub Search", menuTitle: "GitHub Search", icon: "icon.svg",
     filters: [],
     groups: {title: "Repositories", description: "This list is generated based on the current search results."},
+    optionGroups: [{
+        id: "subtitle", title: "Subtitle",
+        choices: [
+            {id: "author", title: "Author"},
+            {id: "repository", title: "Repository", enabledByDefault: true},
+            {id: "number", title: "Number"},
+            {id: "author-repository", title: "Author + Repository"},
+            {id: "repository-number", title: "Repository + Number"},
+            {id: "author-repository-number", title: "Author + Repository + Number"},
+            {id: "none", title: "None"}
+        ]
+    }],
     setup: {
         key: "search",
         allowQuery: true,
@@ -48,8 +60,25 @@ function ssoOrganizations(body) {
     return orgs;
 }
 
+// The parts of each row's subtitle, per choice of the folder's Subtitle menu.
+const SUBTITLES = {
+    author: {author: true}, repository: {repository: true}, number: {number: true},
+    "author-repository": {author: true, repository: true},
+    "repository-number": {repository: true, number: true},
+    "author-repository-number": {author: true, repository: true, number: true},
+    none: {}
+};
+const DEFAULT_SUBTITLE = "repository";
+
+/** "octocat · octo-org/widgets#123" or a part of it; null when nothing is left. */
+function subtitle(parts, author, repository, number) {
+    const location = (parts.repository ? repository : "") + (parts.number ? "#" + number : "");
+    const shown = [parts.author ? author : null, location].filter(part => part);
+    return shown.length ? shown.join(" · ") : null;
+}
+
 /** One dashboard result as a folder item, or null when it is not a github.com issue or pull request. */
-function parseItem(d) {
+function parseItem(d, parts) {
     if (!d || typeof d !== "object" || !Number.isInteger(d.number) || typeof d.title !== "string") return null;
     const m = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(issues|pull)\/(\d+)$/.exec(d.permalink ?? "");
     if (!m || Number(m[4]) !== d.number) return null;
@@ -70,7 +99,8 @@ function parseItem(d) {
     const url = d.permalink;
     const author = d.author?.displayLogin ?? d.author?.login;
     return {
-        id: url, url, title, subtitle: typeof author === "string" ? author : null, group: m[1] + "/" + m[2],
+        id: url, url, title, subtitle: subtitle(parts, typeof author === "string" ? author : null, m[1] + "/" + m[2], d.number),
+        group: m[1] + "/" + m[2],
         createdAt: date(d.createdAt), updatedAt: date(d.updatedAt),
         ...(m[3] === "pull" && typeof d.headSha === "string" && /^[0-9a-f]{40}$/i.test(d.headSha) ? {revision: d.headSha} : {}),
         ...(Object.keys(details).length ? {details} : {})
@@ -101,24 +131,36 @@ function refresh(input) {
     currentState = {...input.state};
     const query = searchQuery(input.settings?.search);
     if (!query) fail("unexpectedPage");
+    const choice = input.settings?.subtitle;
+    const parts = SUBTITLES[Object.prototype.hasOwnProperty.call(SUBTITLES, choice) ? choice : DEFAULT_SUBTITLE];
     const items = new Map(), sso = [];
     for (let number = 1; items.size < MAX_ITEMS; number++) {
         const page = readPage(query, number);
         sso.push(...page.sso);
         for (const result of page.results) {
-            const item = parseItem(result);
+            const item = parseItem(result, parts);
             if (item && !items.has(item.url) && items.size < MAX_ITEMS) items.set(item.url, item);
         }
         if (!page.results.length || number >= page.totalPages) break;
     }
     const orgs = input.settings?.signInRequired === "false" ? [] : [...new Set(sso)].sort();
+    const groups = input.groups ?? [];
+    // Cra closes tabs that left the results without their grace period when the
+    // settings differ from the last successful fetch's. A Subtitle switch changes
+    // only how rows look, so that refresh keeps every repository's tabs. The raw
+    // setting is compared, as Cra does, and saved only with a successful snapshot,
+    // because Cra keeps comparing against the last successful fetch.
+    const subtitleSetting = typeof choice === "string" ? choice : "";
+    const subtitleSwitched = typeof currentState.subtitle === "string"
+        ? currentState.subtitle !== subtitleSetting : subtitleSetting !== "";
     return {
         items: [...items.values()],
         actions: orgs.map(org => ({title: "Sign In to " + org + " with SSO…", url: "https://github.com/orgs/" + org + "/sso"})),
         actionMessage: orgs.length ? "SSO ensures all of your organizations’ results appear" : null,
         warning: orgs.length ? "Login with SSO to unlock this folder" : null,
-        preservedGroups: (input.groups ?? []).filter(group => orgs.some(org => group.toLowerCase().startsWith(org.toLowerCase() + "/"))),
-        state: currentState,
+        preservedGroups: subtitleSwitched ? groups
+            : groups.filter(group => orgs.some(org => group.toLowerCase().startsWith(org.toLowerCase() + "/"))),
+        state: {...currentState, subtitle: subtitleSetting},
         folderTitle: query
     };
 }
