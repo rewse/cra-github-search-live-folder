@@ -54,7 +54,8 @@ Cra 内蔵の GitHub Live Folder は「Created by Me」「Review Requests」「T
 
 フォルダー作成ダイアログ（`describe().setup`、`allowQuery: true`）の 1 欄に GitHub の検索 URL を入れる。
 
-- 受け付ける URL: `https://github.com/issues?q=...`、`https://github.com/pulls?q=...`、`https://github.com/search?q=...&type=issues`（または `pullrequests`）。プラグインは `q` だけを取り出す。
+- 受け付ける URL: `https://github.com/issues?q=...`、`https://github.com/pulls?q=...`、`https://github.com/search?q=...&type=issues`（または `pullrequests`）。プラグインは `q` を取り出す。`/pulls` と `type=pullrequests` は PR だけ、`type=issues` は Issue だけを表すページなので、`q` に `is:pr` も `is:issue` もなければそれぞれ `is:pr` / `is:issue` を足し、URL の意味を保つ。`/issues` の `q` はそのまま使う。
+- 実行環境は素の JavaScriptCore で `URL` も `URLSearchParams` もないので、`q` は正規表現と `decodeURIComponent`（`+` は空白）で取り出す。
 素のクエリ（`is:open assignee:@me`）は入力できない。Cra の `LiveFolderPluginConfiguration.normalizedAddress` は `://` のない入力に `https://` を付けて URL として解釈するので、`is:open` はホスト `is`・不正なポートとなり、空白を含む入力も URL にならず、どちらもプラグインに届く前にダイアログで弾かれる。そのためダイアログの説明文とプレースホルダーで、GitHub で検索したページの URL を貼るよう案内する。
 
 Cra のダイアログを通った値でも、ホストが github.com でない、または `q` が空なら、`refresh` は `unexpectedPage` で失敗し、`statusMessages` で「GitHub の検索 URL を入れてフォルダーを作り直す」よう伝える。
