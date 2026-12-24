@@ -1,0 +1,44 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const {loadPlugin} = require("./harness.js");
+
+const ROOT = path.join(__dirname, "..");
+
+test("describe returns the folder presentation", () => {
+  const {plugin} = loadPlugin();
+  const p = plugin.describe({});
+  assert.equal(p.folderTitle, "GitHub Search");
+  assert.equal(p.menuTitle, "GitHub Search");
+  assert.equal(p.icon, "icon.svg");
+  assert.deepEqual([...p.filters], []);
+  assert.equal(p.setup.key, "search");
+  assert.equal(p.setup.allowQuery, true);
+  assert.match(p.setup.placeholder, /^https:\/\/github\.com\/issues\?q=/);
+  assert.deepEqual(Object.keys(p.statusMessages).sort(),
+      ["network", "notSignedIn", "rateLimited", "unexpectedPage"]);
+  assert.equal(p.signInSwitch.item, "Required");
+});
+
+test("manifest matches the plugin API", () => {
+  const m = JSON.parse(fs.readFileSync(path.join(ROOT, "plugin", "manifest.json"), "utf8"));
+  assert.deepEqual(m, {
+    id: "rewse.github-search", name: "GitHub Search", version: "0.0.0", apiVersion: 1,
+    entry: "main.js", sessionOrigins: ["https://github.com"], command: m.command,
+  });
+  assert.equal(m.command.title, "New GitHub Search Live Folder");
+  assert.ok(m.command.triggers.includes("github"));
+});
+
+test("the script does not rely on URL or URLSearchParams", () => {
+  const source = fs.readFileSync(path.join(ROOT, "plugin", "main.js"), "utf8");
+  assert.doesNotMatch(source, /\bURL(SearchParams)?\s*\(/);
+});
+
+test("the icon is a 16 by 16 SVG", () => {
+  const svg = fs.readFileSync(path.join(ROOT, "plugin", "icon.svg"), "utf8");
+  assert.match(svg, /^<svg\b[^>]*viewBox="0 0 16 16"/);
+});
