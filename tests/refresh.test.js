@@ -23,9 +23,20 @@ function results(count, start = 1) {
   return Array.from({length: count}, (_, i) => issue({number: start + i}));
 }
 
+test("titles are plain text, kept as GitHub sends them", () => {
+  const {out} = refreshWith([respond(page([
+    issue({number: 1, title: "Support Option<T> in <details> blocks"}),
+    issue({number: 2, title: "Window & sidebar  turn\ntoo bright"}),
+    issue({number: 3, title: "<br>"}),
+    issue({number: 4, title: "   "}),
+  ]))]);
+  assert.deepEqual(out.items.map((i) => i.title),
+      ["Support Option<T> in <details> blocks", "Window & sidebar turn too bright", "<br>"]);
+});
+
 test("maps issues and pull requests to items in GitHub's order", () => {
   const {out} = refreshWith([respond(page([
-    issue({number: 7, title: "Fix &amp; ship"}),
+    issue({number: 7, title: "Fix & ship"}),
     pullRequest({number: 9, isDraft: true, commentCount: 4,
       labels: [{name: "bug", color: "d73a4a"}, {name: " "}], taskListItemCount: 3, completeTaskListItemCount: 1}),
   ]))]);

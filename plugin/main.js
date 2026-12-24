@@ -32,17 +32,6 @@ const HEADERS = {Accept: "application/json", "X-Requested-With": "XMLHttpRequest
 let currentState = {};
 function fail(code) { throw Object.assign(new Error(code), {state: currentState}); }
 function matches(pattern, text) { return [...text.matchAll(pattern)]; }
-
-function entities(text) {
-    const names = {lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " "};
-    return text.replace(/&(lt|gt|quot|apos|nbsp);/g, (_, name) => names[name])
-        .replace(/&#(x?)([0-9a-fA-F]+);/g, (original, hex, digits) => {
-            const value = parseInt(digits, hex ? 16 : 10);
-            return value >= 0 && value <= 0x10ffff && !(value >= 0xd800 && value <= 0xdfff)
-                ? String.fromCodePoint(value) : original;
-        }).replace(/&amp;/g, "&");
-}
-function plain(text) { return entities(text.replace(/<[^>]+>/g, "")).replace(/\s+/g, " ").trim(); }
 function date(value) {
     const seconds = typeof value === "string" ? Date.parse(value) / 1000 : NaN;
     return Number.isFinite(seconds) ? seconds : null;
@@ -64,7 +53,8 @@ function parseItem(d) {
     if (!d || typeof d !== "object" || !Number.isInteger(d.number) || typeof d.title !== "string") return null;
     const m = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(issues|pull)\/(\d+)$/.exec(d.permalink ?? "");
     if (!m || Number(m[4]) !== d.number) return null;
-    const title = plain(d.title);
+    // `title` is plain text; `titleHtml` is the escaped and marked-up copy.
+    const title = d.title.replace(/\s+/g, " ").trim();
     if (!title) return null;
     const details = {};
     if (typeof d.isDraft === "boolean") details.draft = d.isDraft;
@@ -144,14 +134,19 @@ function decodeParameter(value) {
 
 /**
  * The search query of a github.com issues, pulls or search address, or null.
+ * A repository's own Issues and Pull requests pages search that repository.
  * @param {string} address
  * @return {?string}
  */
 function searchQuery(address) {
-    const m = /^https:\/\/(?:www\.)?github\.com\/(issues|pulls|search)\/?\?([^#]*)(?:#.*)?$/i.exec(String(address ?? ""));
+    const m = /^https:\/\/(?:www\.)?github\.com\/(?:([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/)?(issues|pulls|search)\/?\?([^#]*)(?:#.*)?$/i
+        .exec(String(address ?? ""));
     if (!m) return null;
+    const [, owner, repo, pageName, parameterText] = m;
+    const page = pageName.toLowerCase();
+    if (owner && page === "search") return null;
     const parameters = {};
-    for (const pair of m[2].split("&")) {
+    for (const pair of parameterText.split("&")) {
         const separator = pair.indexOf("=");
         if (separator < 0) continue;
         const name = decodeParameter(pair.slice(0, separator));
@@ -159,10 +154,11 @@ function searchQuery(address) {
         if (name === null || value === null) return null;
         if (!(name in parameters)) parameters[name] = value;
     }
-    const query = (parameters.q ?? "").trim();
+    let query = (parameters.q ?? "").trim();
     if (!query) return null;
-    const page = m[1].toLowerCase();
-    const key = page === "search" ? "search:" + (parameters.type ?? "").toLowerCase() : page;
+    if (owner && !/(^|\s)repo:/i.test(query)) query += " repo:" + owner + "/" + repo;
+    // A repository's Issues page lists issues only, as the dashboard's does not.
+    const key = page === "search" ? "search:" + (parameters.type ?? "").toLowerCase() : owner && page === "issues" ? "search:issues" : page;
     if (page === "search" && !(key in PAGE_TYPES)) return null;
     const type = PAGE_TYPES[key];
     return type && !/(^|\s)is:(pr|issue)(\s|$)/i.test(query) ? query + " " + type : query;

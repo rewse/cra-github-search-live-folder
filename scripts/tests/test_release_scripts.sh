@@ -61,6 +61,17 @@ expect 0 "" -- "$SET" v1.2.4
 [[ "$(tail -c 1 "$PKG/plugin/manifest.json" | od -An -c | tr -d ' ')" == '\n' ]] \
   || fail "set_version.sh dropped the final newline of plugin/manifest.json"
 
+# release.yml runs the plugin tests after set_version.sh, so they must pass on
+# a manifest that carries a release version.
+RELEASED="$WORK/released"
+mkdir -p "$RELEASED"
+cp -R "$ROOT/plugin" "$ROOT/scripts" "$ROOT/tests" "$RELEASED/"
+"$RELEASED/scripts/set_version.sh" v1.2.4 >/dev/null \
+  || fail "set_version.sh failed on the real manifest"
+(cd "$RELEASED" && node --test >/dev/null 2>&1) \
+  || fail "node --test fails after set_version.sh v1.2.4"
+rm -rf "$RELEASED/dist"
+
 # bump_version.sh runs in scratch clones whose origin is a local bare
 # repository.
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com

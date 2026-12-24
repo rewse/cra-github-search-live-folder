@@ -11,7 +11,7 @@ The plugin reads github.com with the GitHub session of the Space the folder is i
 
 ## Make a folder
 
-1. Run your search on github.com, on the Issues page (`https://github.com/issues`), the Pull requests page (`https://github.com/pulls`) or the search page with **Issues** or **Pull requests** selected.
+1. Run your search on github.com: on the Issues page (`https://github.com/issues`), the Pull requests page (`https://github.com/pulls`), a repository's Issues or Pull requests tab, or the search page with **Issues** or **Pull requests** selected.
 2. Copy the address of the results page.
 3. In the Space where you're signed in to GitHub, run **New GitHub Search Live Folder** from the command bar and paste the address.
 
@@ -21,6 +21,7 @@ What the folder lists follows the address:
 
 - An Issues page address lists issues and pull requests, unless the query says `is:issue` or `is:pr`.
 - A Pull requests page address, or a search with **Pull requests** selected, lists only pull requests. A search with **Issues** selected lists only issues.
+- A repository's Issues tab lists that repository's issues, and its Pull requests tab its pull requests.
 - Closed issues and merged pull requests are listed unless the query says `is:open`, as on GitHub.
 - The order is GitHub's. Add a `sort:` qualifier, such as `sort:updated-desc`, to change it.
 - The folder holds at most 100 results.

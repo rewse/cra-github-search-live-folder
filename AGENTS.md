@@ -8,7 +8,7 @@ A Cra live folder plugin (API v1) that lists the issues and pull requests of a G
 
 - `plugin/` is exactly what the ZIP holds: `manifest.json`, `main.js` and `icon.svg`. `scripts/package_plugin.sh` packs them at the archive root into `dist/cra-github-search-live-folder.zip`.
 - `plugin/main.js` is the body of a function that Cra's sandboxed JavaScriptCore host runs; it ends with `return {describe, refresh, signIn, pageChanged, ...}`. The host has no `URL`, `URLSearchParams`, DOM, timers or modules, every method is synchronous, and `cra.session.fetch` (GET only) is the only I/O.
-- The folder's one setting, `settings.search`, is the github.com address the user pasted. Cra's dialog accepts only URLs, so a bare query can't be entered. `searchQuery()` reads `q` from `/issues`, `/pulls` and `/search?type=issues|pullrequests`, and appends `is:pr` or `is:issue` when the page implies one and the query has neither.
+- The folder's one setting, `settings.search`, is the github.com address the user pasted. Cra's dialog accepts only URLs, so a bare query can't be entered. `searchQuery()` reads `q` from `/issues`, `/pulls`, `/<owner>/<repo>/issues`, `/<owner>/<repo>/pulls` and `/search?type=issues|pullrequests`. It appends `repo:<owner>/<repo>` for a repository's page when the query has no `repo:`, and `is:pr` or `is:issue` when the page implies one and the query has neither. GitHub's `title` field is plain text (`titleHtml` is the escaped copy), so titles are only whitespace-normalized.
 
 ## GitHub's answer
 

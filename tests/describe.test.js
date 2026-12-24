@@ -25,8 +25,10 @@ test("describe returns the folder presentation", () => {
 
 test("manifest matches the plugin API", () => {
   const m = JSON.parse(fs.readFileSync(path.join(ROOT, "plugin", "manifest.json"), "utf8"));
+  // release.yml writes the tag's version before it runs these tests.
+  assert.match(m.version, /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
   assert.deepEqual(m, {
-    id: "rewse.github-search", name: "GitHub Search", version: "0.0.0", apiVersion: 1,
+    id: "rewse.github-search", name: "GitHub Search", version: m.version, apiVersion: 1,
     entry: "main.js", sessionOrigins: ["https://github.com"], command: m.command,
   });
   assert.equal(m.command.title, "New GitHub Search Live Folder");
