@@ -28,7 +28,43 @@ const presentation = {
 
 function refresh() { throw new Error("unexpectedPage"); }
 
+// Search pages whose URL already implies a type: `/pulls` and `type=pullrequests`
+// list pull requests only, `type=issues` issues only. The issues dashboard this
+// plugin reads lists both, so the type goes into the query.
+const PAGE_TYPES = {pulls: "is:pr", "search:issues": "is:issue", "search:pullrequests": "is:pr"};
+
+function decodeParameter(value) {
+    try { return decodeURIComponent(value.replace(/\+/g, " ")); } catch (_) { return null; }
+}
+
+/**
+ * The search query of a github.com issues, pulls or search address, or null.
+ * @param {string} address
+ * @return {?string}
+ */
+function searchQuery(address) {
+    const m = /^https:\/\/(?:www\.)?github\.com\/(issues|pulls|search)\/?\?([^#]*)(?:#.*)?$/i.exec(String(address ?? ""));
+    if (!m) return null;
+    const parameters = {};
+    for (const pair of m[2].split("&")) {
+        const separator = pair.indexOf("=");
+        if (separator < 0) continue;
+        const name = decodeParameter(pair.slice(0, separator));
+        const value = decodeParameter(pair.slice(separator + 1));
+        if (name === null || value === null) return null;
+        if (!(name in parameters)) parameters[name] = value;
+    }
+    const query = (parameters.q ?? "").trim();
+    if (!query) return null;
+    const page = m[1].toLowerCase();
+    const key = page === "search" ? "search:" + (parameters.type ?? "").toLowerCase() : page;
+    if (page === "search" && !(key in PAGE_TYPES)) return null;
+    const type = PAGE_TYPES[key];
+    return type && !/(^|\s)is:(pr|issue)(\s|$)/i.test(query) ? query + " " + type : query;
+}
+
 return {
     describe() { return presentation; },
-    refresh
+    refresh,
+    _searchQuery: searchQuery
 };
