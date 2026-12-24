@@ -8,7 +8,7 @@
 
 **Tech Stack:** JavaScript（依存なし）、Node.js 24 の `node --test`、bash、`zip`、GitHub Actions、git-cliff、pre-commit（actionlint、check-jsonschema、shellcheck、zizmor）。
 
-**Spec:** `docs/superpowers/specs/2026-12-24-github-search-live-folder-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-24-github-search-live-folder-design.md`
 
 ## Global Constraints
 
