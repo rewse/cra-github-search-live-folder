@@ -175,17 +175,20 @@ function decodeParameter(value) {
 }
 
 /**
- * The search query of a github.com issues, pulls or search address, or null.
+ * The search query of a github.com issues, issues/search, pulls or search address, or null.
  * A repository's own Issues and Pull requests pages search that repository.
  * @param {string} address
  * @return {?string}
  */
 function searchQuery(address) {
-    const m = /^https:\/\/(?:www\.)?github\.com\/(?:([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/)?(issues|pulls|search)\/?\?([^#]*)(?:#.*)?$/i
+    const m = /^https:\/\/(?:www\.)?github\.com\/(?:([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/)?(issues(?:\/search)?|pulls|search)\/?\?([^#]*)(?:#.*)?$/i
         .exec(String(address ?? ""));
     if (!m) return null;
     const [, owner, repo, pageName, parameterText] = m;
-    const page = pageName.toLowerCase();
+    // GitHub shows the issues dashboard's `/issues?q=` as `/issues/search?q=`.
+    const dashboardSearch = pageName.toLowerCase() === "issues/search";
+    if (owner && dashboardSearch) return null;
+    const page = dashboardSearch ? "issues" : pageName.toLowerCase();
     if (owner && page === "search") return null;
     const parameters = {};
     for (const pair of parameterText.split("&")) {
